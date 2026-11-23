@@ -309,9 +309,9 @@ const crearSesionInicial = (
 ): ConversationSession => {
   let saludoPersonalizado = "";
   if (rolUsuario === "GERENTE") {
-    saludoPersonalizado = `¡Hola, **${nombreUsuario || "Gerente"}**! Soy tu **Asistente Analítico Gerencial**. Tienes a tu izquierda accesos directos para generar **gráficas en tiempo real** sobre las reservaciones históricas (2020–2026). ¿Qué indicador deseas analizar hoy?`;
+    saludoPersonalizado = `¡Hola, **${nombreUsuario || "Gerente"}**! Soy tu **Asistente Analítico Gerencial**. Tienes accesos directos arriba para generar **gráficas en tiempo real** sobre las reservaciones históricas (2020–2026). ¿Qué indicador deseas analizar hoy?`;
   } else if (rolUsuario === "RECEPCIONISTA") {
-    saludoPersonalizado = `¡Hola, **${nombreUsuario || "Recepcionista"}**! Soy tu **Asistente Operativo de Recepción**. Puedes consultarme disponibilidad, registrar estancias o indicar *"Realizar check-in del folio R..."*. ¿En qué te apoyo?`;
+    saludoPersonalizado = `¡Hola, **${nombreUsuario || "Recepcionista"}**! Soy tu **Asistente Operativo de Recepción**. Puedes consultarme disponibilidad, distribución de habitaciones, registrar estancias o indicar *"Realizar check-in del folio R..."*. ¿En qué te apoyo?`;
   } else {
     saludoPersonalizado = nombreUsuario
       ? `¡Hola, **${nombreUsuario}**! Consulta disponibilidad, reserva habitaciones o gestiona tu estancia con tu código de folio. ¿En qué te ayudo?`
@@ -354,7 +354,6 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
   const [loadingSesiones, setLoadingSesiones] = useState(true);
   const [reservacionesBD, setReservacionesBD] = useState<any[]>([]);
 
-  // UI estados (Desktop/Tablet + Móvil)
   const [panelAbierto, setPanelAbierto] = useState(false);
   const [fechasAbiertas, setFechasAbiertas] = useState<boolean>(
     () => typeof window !== "undefined" && window.innerWidth >= 992
@@ -1000,16 +999,29 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
 
   const soloBienvenida = activeConversation.messages.every((m) => m.role !== "user");
 
-  const sugerencias = [
-    "¿Qué hoteles tienen?",
-    `Disponibilidad del ${fechaEntrada} al ${fechaSalida}`,
-    "Quiero cancelar o modificar mi reserva",
-  ];
+  // Sugerencias segmentadas estrictamente por rol
+  const sugerencias = esGerente
+    ? [
+        "Resumen de ocupación e ingresos por temporada",
+        "Evolución anual de reservaciones 2020 a 2026",
+        "Comparativa de ingresos entre sedes",
+      ]
+    : esRecepcionista
+      ? [
+          `Disponibilidad del ${fechaEntrada} al ${fechaSalida}`,
+          "Distribución actual de habitaciones por hotel",
+          "Conteo de habitaciones disponibles hoy por sede",
+        ]
+      : [
+          "¿Qué hoteles tienen?",
+          `Disponibilidad del ${fechaEntrada} al ${fechaSalida}`,
+          "Quiero consultar o cancelar mi reserva con folio",
+        ];
 
   return (
     <div className="container-fluid px-0 py-0">
       {/* =========================================================================
-          1. VISTA EXCLUSIVA PARA CELULARES (< 768px) — DISEÑO TIPO WHATSAPP/APP
+          1. VISTA EXCLUSIVA PARA CELULARES (< 768px)
          ========================================================================= */}
       <div className="d-md-none">
         <div
@@ -1021,7 +1033,7 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
             minHeight: "480px",
           }}
         >
-          {/* CABECERA MÓVIL: UNA SOLA FILA, SIN DESBORDES */}
+          {/* CABECERA MÓVIL */}
           <div
             className="d-flex align-items-center justify-content-between gap-2 px-2 py-2 border-bottom"
             style={{ backgroundColor: "#18181b", color: "#ffffff", flexShrink: 0 }}
@@ -1054,9 +1066,7 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
               </div>
             </div>
 
-            {/* Acciones Rápidas Móvil */}
             <div className="d-flex align-items-center gap-1 flex-shrink-0">
-              {/* Cambio de motor: botón compacto (toca para alternar) */}
               <button
                 type="button"
                 onClick={() => setModelo((m) => (m === "gemini" ? "llama3.2:3b" : "gemini"))}
@@ -1074,21 +1084,23 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
                 <i className={`bi ${modelo === "gemini" ? "bi-cloud" : "bi-pc-display"}`}></i>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setFechasMovilAbiertas((v) => !v)}
-                className="btn btn-sm d-flex align-items-center justify-content-center"
-                style={{
-                  width: 32,
-                  height: 32,
-                  backgroundColor: fechasMovilAbiertas ? "#f59e0b" : "#27272a",
-                  color: fechasMovilAbiertas ? "#18181b" : "#ffffff",
-                  borderRadius: "8px",
-                }}
-                title="Fechas"
-              >
-                <i className="bi bi-calendar-event"></i>
-              </button>
+              {!esGerente && (
+                <button
+                  type="button"
+                  onClick={() => setFechasMovilAbiertas((v) => !v)}
+                  className="btn btn-sm d-flex align-items-center justify-content-center"
+                  style={{
+                    width: 32,
+                    height: 32,
+                    backgroundColor: fechasMovilAbiertas ? "#f59e0b" : "#27272a",
+                    color: fechasMovilAbiertas ? "#18181b" : "#ffffff",
+                    borderRadius: "8px",
+                  }}
+                  title="Fechas"
+                >
+                  <i className="bi bi-calendar-event"></i>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1124,8 +1136,35 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
             </div>
           </div>
 
+          {/* GRÁFICAS RÁPIDAS DEL GERENTE EN MÓVIL */}
+          {esGerente && (
+            <div
+              className="px-2 py-2 border-bottom d-flex align-items-center gap-1 overflow-x-auto"
+              style={{ backgroundColor: "#fafaf9", flexShrink: 0, whiteSpace: "nowrap" }}
+            >
+              {CONSULTAS_RAPIDAS_GERENTE.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => enviarPregunta(item.pregunta, item.id)}
+                  className="btn btn-sm rounded-pill px-2 py-1 flex-shrink-0"
+                  style={{
+                    backgroundColor: "#ffffff",
+                    border: "1px solid #e4e4e7",
+                    fontSize: "0.74rem",
+                    color: "#18181b",
+                  }}
+                >
+                  <i className={`bi ${item.icono} text-warning me-1`}></i>
+                  {item.corto}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* PANEL COLAPSABLE DE FECHAS EN MÓVIL */}
-          {fechasMovilAbiertas && (
+          {!esGerente && fechasMovilAbiertas && (
             <div
               className="p-2 border-bottom"
               style={{ backgroundColor: "#fffbeb", flexShrink: 0 }}
@@ -1356,9 +1395,11 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={
-                esRecepcionista
-                  ? "Ej: Realizar check-in del folio R20010..."
-                  : "Escribe tu mensaje o folio..."
+                esGerente
+                  ? "Pregunta por ingresos, temporadas o sedes..."
+                  : esRecepcionista
+                    ? "Ej: Realizar check-in del folio R20010..."
+                    : "Escribe tu mensaje o folio..."
               }
               className="form-control border-0 shadow-none"
               style={{
@@ -1432,40 +1473,40 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
                 {loadingSesiones ? (
                   <ChatHistorySkeleton count={4} />
                 ) : (
-                conversations.map((conv, index) => {
-                  const esActiva = conv.id === activeConversation.id;
-                  return (
-                    <div
-                      key={conv.id}
-                      onClick={() => {
-                        setActiveConvId(conv.id);
-                        setHistorialMovilAbierto(false);
-                      }}
-                      className="p-2 rounded-3 d-flex align-items-center justify-content-between"
-                      style={{
-                        backgroundColor: esActiva ? "#fffbeb" : "#f8fafc",
-                        border: esActiva ? "1px solid #f59e0b" : "1px solid #e4e4e7",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <div className="text-truncate me-2">
-                        <div className="fw-semibold small text-dark text-truncate">
-                          {conv.title}
-                        </div>
-                        <small className="text-muted" style={{ fontSize: "0.72rem" }}>
-                          Consulta #{conversations.length - index} · {conv.updatedAt}
-                        </small>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(e) => solicitarEliminarConversacion(conv, e)}
-                        className="btn btn-sm text-danger border-0"
+                  conversations.map((conv, index) => {
+                    const esActiva = conv.id === activeConversation.id;
+                    return (
+                      <div
+                        key={conv.id}
+                        onClick={() => {
+                          setActiveConvId(conv.id);
+                          setHistorialMovilAbierto(false);
+                        }}
+                        className="p-2 rounded-3 d-flex align-items-center justify-content-between"
+                        style={{
+                          backgroundColor: esActiva ? "#fffbeb" : "#f8fafc",
+                          border: esActiva ? "1px solid #f59e0b" : "1px solid #e4e4e7",
+                          cursor: "pointer",
+                        }}
                       >
-                        <i className="bi bi-trash3"></i>
-                      </button>
-                    </div>
-                  );
-                })
+                        <div className="text-truncate me-2">
+                          <div className="fw-semibold small text-dark text-truncate">
+                            {conv.title}
+                          </div>
+                          <small className="text-muted" style={{ fontSize: "0.72rem" }}>
+                            Consulta #{conversations.length - index} · {conv.updatedAt}
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => solicitarEliminarConversacion(conv, e)}
+                          className="btn btn-sm text-danger border-0"
+                        >
+                          <i className="bi bi-trash3"></i>
+                        </button>
+                      </div>
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -1475,14 +1516,9 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
 
       {/* =========================================================================
           2. VISTA DE TABLET Y ESCRITORIO (>= 768px)
-          - Motor de IA ahora vive en el encabezado del chat.
-          - Gráficas rápidas del gerente: barra horizontal sobre el chat.
-          - Barra lateral: solo historial (más alto y más limpio).
-          - En tablet la barra lateral queda al costado (antes se apilaba).
          ========================================================================= */}
       <div className="d-none d-md-block">
         <div className="row g-3 g-lg-4">
-          {/* PANEL LATERAL (.ia-sidebar) — SOLO HISTORIAL */}
           <div className="col-md-4 col-lg-3 col-xl-3">
             <aside className="ia-sidebar">
               <div
@@ -1513,45 +1549,44 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
                   {loadingSesiones ? (
                     <ChatHistorySkeleton count={5} />
                   ) : (
-                  conversations.map((conv, index) => {
-                    const esActiva = conv.id === activeConversation.id;
-                    return (
-                      <div
-                        key={`${conv.id}-${index}`}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setActiveConvId(conv.id)}
-                        className="p-2 rounded-3 d-flex align-items-center justify-content-between"
-                        style={{
-                          backgroundColor: esActiva ? "#fffbeb" : "#fafaf9",
-                          border: esActiva ? "1px solid #f59e0b" : "1px solid var(--border-subtle)",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <div className="text-truncate me-2">
-                          <div className="fw-semibold small text-dark text-truncate">{conv.title}</div>
-                          <small className="text-muted" style={{ fontSize: "0.72rem" }}>
-                            Consulta #{conversations.length - index} · {conv.updatedAt}
-                          </small>
-                        </div>
-                        <button
-                          type="button"
-                          className="action-icon-btn delete"
-                          onClick={(e) => solicitarEliminarConversacion(conv, e)}
-                          title="Eliminar conversación"
+                    conversations.map((conv, index) => {
+                      const esActiva = conv.id === activeConversation.id;
+                      return (
+                        <div
+                          key={`${conv.id}-${index}`}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setActiveConvId(conv.id)}
+                          className="p-2 rounded-3 d-flex align-items-center justify-content-between"
+                          style={{
+                            backgroundColor: esActiva ? "#fffbeb" : "#fafaf9",
+                            border: esActiva ? "1px solid #f59e0b" : "1px solid var(--border-subtle)",
+                            cursor: "pointer",
+                          }}
                         >
-                          <i className="bi bi-trash3"></i>
-                        </button>
-                      </div>
-                    );
-                  })
+                          <div className="text-truncate me-2">
+                            <div className="fw-semibold small text-dark text-truncate">{conv.title}</div>
+                            <small className="text-muted" style={{ fontSize: "0.72rem" }}>
+                              Consulta #{conversations.length - index} · {conv.updatedAt}
+                            </small>
+                          </div>
+                          <button
+                            type="button"
+                            className="action-icon-btn delete"
+                            onClick={(e) => solicitarEliminarConversacion(conv, e)}
+                            title="Eliminar conversación"
+                          >
+                            <i className="bi bi-trash3"></i>
+                          </button>
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               </div>
             </aside>
           </div>
 
-          {/* CONSOLA DE CHAT (.ia-console) */}
           <div className="col-md-8 col-lg-9 col-xl-9">
             <section className="luxury-card ia-console">
               <div className="luxury-card-header py-3 flex-wrap gap-2">
@@ -1568,7 +1603,6 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
                 </div>
 
                 <div className="d-flex align-items-center gap-2 flex-wrap">
-                  {/* Selector de motor, ahora compacto en el encabezado */}
                   <div
                     className="ia-segment"
                     style={{ width: "auto", display: "inline-flex", flexShrink: 0 }}
@@ -1605,7 +1639,6 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
                 </div>
               </div>
 
-              {/* GRÁFICAS RÁPIDAS DEL GERENTE: barra horizontal compacta */}
               {esGerente && (
                 <div
                   className="px-3 py-2 border-bottom d-flex align-items-center gap-2 overflow-x-auto"
@@ -1662,7 +1695,6 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
                 </div>
               )}
 
-              {/* Hilo de mensajes (.ia-thread) */}
               <div ref={chatContainerRef} className="ia-thread">
                 {activeConversation.messages.map((msg) => {
                   if (msg.role === "user") {
@@ -1742,7 +1774,6 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
                 )}
               </div>
 
-              {/* Sugerencias rápidas */}
               {soloBienvenida && !loading && (
                 <div className="px-4 py-2 bg-white border-top d-flex gap-2 flex-wrap">
                   {sugerencias.map((s) => (
@@ -1759,7 +1790,6 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
                 </div>
               )}
 
-              {/* Compositor (.ia-composer) */}
               <div className="ia-composer">
                 <button
                   type="button"
@@ -1780,9 +1810,11 @@ export const AsistenteIaView: React.FC<AsistenteIaViewProps> = ({ sesion }) => {
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder={
-                    esRecepcionista
-                      ? "Ej: Realizar check-in del folio R20010..."
-                      : "Escribe tu pregunta..."
+                    esGerente
+                      ? "Pregunta por ingresos, temporadas, sedes o categorías..."
+                      : esRecepcionista
+                        ? "Ej: Realizar check-in del folio R20010..."
+                        : "Escribe tu pregunta..."
                   }
                 />
 

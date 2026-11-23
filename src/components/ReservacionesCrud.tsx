@@ -74,8 +74,9 @@ const obtenerFechaLocalIso = (diasSumar = 0, fechaBase?: string): string => {
 
 export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) => {
   const hoyIso = obtenerFechaLocalIso(0);
-  const esAdmin =
+  const esPersonalOperativo =
     sesion?.rol === "ADMIN" || (sesion?.rol as string) === "RECEPCIONISTA";
+  const puedeEliminar = sesion?.rol === "ADMIN";
 
   const [reservaciones, setReservaciones] = useState<Reservacion[]>([]);
   const [ocupacionGlobal, setOcupacionGlobal] = useState<OcupacionFecha[]>([]);
@@ -101,7 +102,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
   const [reservacionAEliminar, setReservacionAEliminar] = useState<Reservacion | null>(null);
   const [reservacionAPagar, setReservacionAPagar] = useState<Reservacion | null>(null);
 
-  // Estados para el formulario (Crear/Editar Admin)
+  // Estados para el formulario (Crear/Editar)
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [nombreCliente, setNombreCliente] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -176,9 +177,9 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
 
   const abrirFormularioNuevo = () => {
     setEditandoId(null);
-    setNombreCliente(!esAdmin && sesion?.nombre ? sesion.nombre : "");
+    setNombreCliente(!esPersonalOperativo && sesion?.nombre ? sesion.nombre : "");
     setTelefono("");
-    setEmail(!esAdmin && sesion?.email ? sesion.email : "");
+    setEmail(!esPersonalOperativo && sesion?.email ? sesion.email : "");
 
     const entradaInicial = hoyIso;
     const salidaInicial = obtenerFechaLocalIso(1, hoyIso);
@@ -202,7 +203,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
   };
 
   const abrirFormularioEditar = (res: Reservacion) => {
-    if (!esAdmin) return;
+    if (!esPersonalOperativo) return;
     setEditandoId(res.id_reservacion || null);
     setNombreCliente(res.nombre_cliente || "");
     setTelefono(res.telefono || "");
@@ -295,7 +296,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
       fecha_entrada: fechaEntrada,
       fecha_salida: fechaSalida,
       num_huespedes: Number(numHuespedes),
-      estado: esAdmin ? estado : "Pendiente",
+      estado: esPersonalOperativo ? estado : "Pendiente",
     };
 
     setGuardando(true);
@@ -332,7 +333,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
   };
 
   const ejecutarCheckIn = async (res: Reservacion) => {
-    if (!esAdmin || !res.id_reservacion) return;
+    if (!esPersonalOperativo || !res.id_reservacion) return;
 
     if (hoyIso < res.fecha_entrada) {
       setErrorBanner(
@@ -358,7 +359,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
   };
 
   const ejecutarCheckOut = async (res: Reservacion) => {
-    if (!esAdmin || !res.id_reservacion) return;
+    if (!esPersonalOperativo || !res.id_reservacion) return;
     try {
       const response = await fetch(`${API_RESERVACIONES}/${res.id_reservacion}/check-out`, {
         method: "POST",
@@ -376,7 +377,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
   };
 
   const confirmarEliminarReservacion = async () => {
-    if (!esAdmin || !reservacionAEliminar?.id_reservacion) return;
+    if (!puedeEliminar || !reservacionAEliminar?.id_reservacion) return;
     const id = reservacionAEliminar.id_reservacion;
     setErrorBanner(null);
 
@@ -397,7 +398,6 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
     }
   };
 
-  // Procesar Pago Simulado del Huésped y disparar envío de Ticket por correo
   const manejarPagoSimulado = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reservacionAPagar?.id_reservacion) return;
@@ -518,7 +518,6 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
   ).length;
   const totalEnCurso = reservaciones.filter((r) => r.estado === "En Curso").length;
 
-  // Filtrar por buscador y estatus, ordenar de la más reciente a la más antigua y paginar
   const terminoLimpio = busqueda.trim().toLowerCase();
 
   const reservacionesFiltradas = reservaciones.filter((r) => {
@@ -561,7 +560,6 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
     indiceInicio + registrosPorPagina
   );
 
-  // Generar ventana de botones numéricos (ej: 1 ... 4 5 6 ... 145)
   const obtenerNumerosPagina = (): (number | string)[] => {
     if (totalPaginas <= 7) {
       return Array.from({ length: totalPaginas }, (_, i) => i + 1);
@@ -581,7 +579,6 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
 
   return (
     <div>
-      {/* NOTIFICACIONES TOAST */}
       {exito && (
         <div className="toast-alert alert alert-success border-0 rounded-4 shadow-sm d-flex justify-content-between align-items-center mb-4">
           <div>
@@ -607,7 +604,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
           <div className="stat-box d-flex justify-content-between align-items-center shadow-sm p-2 p-md-3 h-100">
             <div>
               <div className="text-muted small fw-medium" style={{ fontSize: "0.75rem" }}>
-                {esAdmin ? "Por Llegar" : "Próximas"}
+                {esPersonalOperativo ? "Por Llegar" : "Próximas"}
               </div>
               <h4 className="fw-bold mb-0 mt-1">
                 {loading ? <SkeletonBox width={38} height={24} /> : totalPendientesConfirmadas}
@@ -623,7 +620,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
           <div className="stat-box d-flex justify-content-between align-items-center shadow-sm p-2 p-md-3 h-100">
             <div>
               <div className="text-muted small fw-medium" style={{ fontSize: "0.75rem" }}>
-                {esAdmin ? "Activos" : "En Curso"}
+                {esPersonalOperativo ? "Activos" : "En Curso"}
               </div>
               <h4 className="fw-bold mb-0 mt-1">
                 {loading ? <SkeletonBox width={38} height={24} /> : totalEnCurso}
@@ -653,7 +650,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
       </div>
 
       {/* AVISO EXCLUSIVO PARA EL HUÉSPED */}
-      {!esAdmin && (
+      {!esPersonalOperativo && (
         <div
           className="alert border-0 rounded-4 shadow-sm mb-3 mb-md-4 d-flex align-items-center justify-content-between p-2 p-md-3"
           style={{
@@ -691,12 +688,12 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
         <div className="luxury-card-header">
           <div>
             <h5 className="fw-bold mb-1">
-              {esAdmin
+              {esPersonalOperativo
                 ? "Control General de Reservaciones"
                 : `Mis Reservaciones (${sesion?.nombre})`}
             </h5>
             <p className="text-muted small mb-0 d-none d-md-block">
-              {esAdmin
+              {esPersonalOperativo
                 ? "Gestiona todas las reservaciones, confirmaciones de pago y Check-in en recepción."
                 : "Historial de reservaciones. Paga en línea las pendientes o solicita modificaciones y cancelaciones desde el Asistente IA."}
             </p>
@@ -711,7 +708,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
             >
               <i className="bi bi-arrow-clockwise"></i>
             </button>
-            {esAdmin && (
+            {esPersonalOperativo && (
               <button
                 type="button"
                 onClick={abrirFormularioNuevo}
@@ -725,7 +722,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
         </div>
 
         {/* BARRA DE BÚSQUEDA Y FILTROS RÁPIDOS (Solo Administrador y Recepcionista) */}
-        {esAdmin && (
+        {esPersonalOperativo && (
           <div
             className="px-3 px-md-4 py-3 border-bottom"
             style={{ backgroundColor: "#fafaf9" }}
@@ -850,7 +847,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
                         {res.habitacion?.hotel?.nombre} ({res.num_huespedes || 1}{" "}
                         {res.num_huespedes === 1 ? "huésped" : "huéspedes"})
                       </div>
-                      {esAdmin && (
+                      {esPersonalOperativo && (
                         <div className="text-muted small mt-1">
                           <i className="bi bi-person me-1"></i>
                           {res.nombre_cliente} · {res.telefono}
@@ -887,7 +884,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
                         </span>
                       </div>
 
-                      {!esAdmin ? (
+                      {!esPersonalOperativo ? (
                         <div className="d-flex align-items-center gap-2">
                           {res.estado === "Pendiente" ? (
                             <button
@@ -943,13 +940,15 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
                           >
                             <i className="bi bi-pencil"></i>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setReservacionAEliminar(res)}
-                            className="action-icon-btn delete"
-                          >
-                            <i className="bi bi-trash3"></i>
-                          </button>
+                          {puedeEliminar && (
+                            <button
+                              type="button"
+                              onClick={() => setReservacionAEliminar(res)}
+                              className="action-icon-btn delete"
+                            >
+                              <i className="bi bi-trash3"></i>
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1051,7 +1050,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
                       </td>
                       <td>{renderBadgeEstado(res.estado)}</td>
                       <td className="text-end">
-                        {!esAdmin ? (
+                        {!esPersonalOperativo ? (
                           <div className="d-inline-flex align-items-center gap-2">
                             {res.estado === "Pendiente" && (
                               <button
@@ -1122,14 +1121,16 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
                             >
                               <i className="bi bi-pencil"></i>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setReservacionAEliminar(res)}
-                              className="action-icon-btn delete"
-                              title="Eliminar"
-                            >
-                              <i className="bi bi-trash3"></i>
-                            </button>
+                            {puedeEliminar && (
+                              <button
+                                type="button"
+                                onClick={() => setReservacionAEliminar(res)}
+                                className="action-icon-btn delete"
+                                title="Eliminar"
+                              >
+                                <i className="bi bi-trash3"></i>
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>
@@ -1141,7 +1142,7 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
           </table>
         </div>
 
-        {/* CONTROLES DE PAGINACIÓN MEJORADOS */}
+        {/* CONTROLES DE PAGINACIÓN */}
         {!loading && reservacionesOrdenadas.length > 0 && (
           <div className="d-flex flex-wrap justify-content-between align-items-center px-3 px-md-4 py-3 border-top gap-3">
             <div className="text-muted small">
@@ -1206,7 +1207,6 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
                   <i className="bi bi-chevron-right"></i>
                 </button>
 
-                {/* Salto directo a página cuando hay muchas páginas */}
                 {totalPaginas > 7 && (
                   <form
                     className="d-inline-flex align-items-center gap-1 ms-2"
@@ -1439,8 +1439,8 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
                       <i className="bi bi-credit-card-2-front login-input-icon"></i>
                       <select
                         className="input-luxury"
-                        value={esAdmin ? estado : "Pendiente"}
-                        disabled={!esAdmin}
+                        value={esPersonalOperativo ? estado : "Pendiente"}
+                        disabled={!esPersonalOperativo}
                         onChange={(e) => setEstado(e.target.value as EstadoReservacion)}
                       >
                         <option value="Pendiente">Pendiente (Por pagar)</option>
@@ -1647,8 +1647,8 @@ export const ReservacionesCrud: React.FC<ReservacionesCrudProps> = ({ sesion }) 
         </div>
       )}
 
-      {/* MODAL 3: CONFIRMACIÓN PARA ELIMINAR */}
-      {reservacionAEliminar && (
+      {/* MODAL 3: CONFIRMACIÓN PARA ELIMINAR (Solo ADMIN) */}
+      {puedeEliminar && reservacionAEliminar && (
         <div className="modal-backdrop-custom" onClick={() => setReservacionAEliminar(null)}>
           <div
             className="modal-window"

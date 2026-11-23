@@ -104,7 +104,7 @@ const MODULOS: Modulo[] = [
     titulo: 'Mis Reservaciones',
     descripcion: 'Control de estancias y pagos',
     icono: 'bi-calendar2-check-fill',
-    rolesPermitidos: ['RECEPCIONISTA', 'HUESPED'],
+    rolesPermitidos: ['ADMIN', 'RECEPCIONISTA', 'HUESPED'],
   },
   {
     id: 'consultas',
@@ -243,7 +243,7 @@ function App() {
               {modulosVisibles.map((item) => {
                 const activo = vista === item.id;
                 const tituloBoton =
-                  item.id === 'reservaciones' && rolActual === 'RECEPCIONISTA'
+                  item.id === 'reservaciones' && (rolActual === 'RECEPCIONISTA' || rolActual === 'ADMIN')
                     ? 'Control de Reservaciones'
                     : item.titulo;
                 return (
@@ -314,7 +314,7 @@ function App() {
           />
         )}
 
-        {(rolActual === 'HUESPED' || rolActual === 'RECEPCIONISTA') && vista === 'reservaciones' && (
+        {(rolActual === 'ADMIN' || rolActual === 'HUESPED' || rolActual === 'RECEPCIONISTA') && vista === 'reservaciones' && (
           <ReservacionesCrud sesion={sesion} />
         )}
         {rolActual === 'GERENTE' && vista === 'consultas' && <ConsultasView />}
